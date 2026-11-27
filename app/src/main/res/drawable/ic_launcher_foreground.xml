@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Stylized Gold Bullion Bar + Sparkle -->
+    <path
+        android:fillColor="#F5C542"
+        android:pathData="M34,68 L42,40 L66,40 L74,68 Z" />
+    <path
+        android:fillColor="#FFE28A"
+        android:pathData="M42,40 L66,40 L62,48 L46,48 Z" />
+    <path
+        android:fillColor="#D49B1A"
+        android:pathData="M34,68 L46,48 L62,48 L74,68 Z" />
+    <path
+        android:fillColor="#B8800F"
+        android:pathData="M38,68 L46,56 L62,56 L70,68 Z" />
+    <!-- Top sparkle accent -->
+    <path
+        android:fillColor="#FFF3C4"
+        android:pathData="M73,26 L75,32 L81,34 L75,36 L73,42 L71,36 L65,34 L71,32 Z" />
+</vector>
