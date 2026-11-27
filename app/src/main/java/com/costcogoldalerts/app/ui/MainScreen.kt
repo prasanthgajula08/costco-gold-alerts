@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import com.costcogoldalerts.app.model.AlertHistoryItem
 import com.costcogoldalerts.app.model.AppSettings
 import com.costcogoldalerts.app.model.OnlineProductSummary
+import com.costcogoldalerts.app.model.ParserHealthSnapshot
+import com.costcogoldalerts.app.model.ParserMode
 import com.costcogoldalerts.app.model.WarehouseSummary
 import com.costcogoldalerts.app.model.WatchedOnlineProduct
 import com.costcogoldalerts.app.model.WatchedWarehouse
@@ -75,6 +77,8 @@ fun MainScreen(
     watchedProducts: List<WatchedOnlineProduct>,
     alertHistory: List<AlertHistoryItem>,
     settings: AppSettings,
+    parserHealth: ParserHealthSnapshot,
+    isSyncingParserRules: Boolean,
     updateStatus: UpdateStatus,
     isCheckingWatchlist: Boolean,
     hasNotificationPermission: Boolean,
@@ -98,6 +102,7 @@ fun MainScreen(
     onRemoveWatchedProduct: (WatchedOnlineProduct) -> Unit,
     onClearAlertHistory: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onSyncParserRules: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onSendTestNotification: () -> Unit,
     onCheckForUpdates: () -> Unit,
@@ -212,6 +217,39 @@ fun MainScreen(
                 }
             }
 
+            // Layout drift warning banner if semantic fallback could not recover
+            AnimatedVisibility(visible = parserHealth.mode == ParserMode.DEGRADED && activeTab != MainTab.SETTINGS) {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Website layout changed",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Text(
+                                text = "Tap Sync Rules to fetch updated OTA selectors",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                        FilledTonalButton(onClick = onSyncParserRules) {
+                            Text("Sync Rules")
+                        }
+                    }
+                }
+            }
+
             when (activeTab) {
                 MainTab.WAREHOUSES -> WarehousesScreen(
                     state = warehousesState,
@@ -257,9 +295,12 @@ fun MainScreen(
 
                 MainTab.SETTINGS -> SettingsScreen(
                     settings = settings,
+                    parserHealth = parserHealth,
+                    isSyncingParserRules = isSyncingParserRules,
                     updateStatus = updateStatus,
                     hasNotificationPermission = hasNotificationPermission,
                     onUpdateSettings = onUpdateSettings,
+                    onSyncParserRules = onSyncParserRules,
                     onRequestNotificationPermission = onRequestNotificationPermission,
                     onSendTestNotification = onSendTestNotification,
                     onCheckForUpdates = onCheckForUpdates,

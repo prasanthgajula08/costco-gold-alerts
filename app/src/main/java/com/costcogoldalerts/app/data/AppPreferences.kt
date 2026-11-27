@@ -3,6 +3,9 @@ package com.costcogoldalerts.app.data
 import android.content.Context
 import com.costcogoldalerts.app.model.AlertHistoryItem
 import com.costcogoldalerts.app.model.AppSettings
+import com.costcogoldalerts.app.model.ParserConfig
+import com.costcogoldalerts.app.model.ParserHealthSnapshot
+import com.costcogoldalerts.app.model.ParserMode
 import com.costcogoldalerts.app.model.WatchedOnlineProduct
 import com.costcogoldalerts.app.model.WatchedWarehouse
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +32,44 @@ class AppPreferences(context: Context) {
 
     private val _alertHistory = MutableStateFlow(loadAlertHistory())
     val alertHistory: StateFlow<List<AlertHistoryItem>> = _alertHistory.asStateFlow()
+
+    private val _parserConfig = MutableStateFlow(loadParserConfig())
+    val parserConfig: StateFlow<ParserConfig> = _parserConfig.asStateFlow()
+
+    private val _parserHealth = MutableStateFlow(loadParserHealth())
+    val parserHealth: StateFlow<ParserHealthSnapshot> = _parserHealth.asStateFlow()
+
+    fun saveParserConfig(config: ParserConfig, syncTimeMs: Long = System.currentTimeMillis()) {
+        _parserConfig.value = config
+        prefs.edit().putString(KEY_PARSER_CONFIG, json.encodeToString(config)).apply()
+        updateParserHealth {
+            it.copy(
+                configVersion = config.schemaVersion,
+                configUpdatedAt = config.updatedAt,
+                lastOtaSyncMs = syncTimeMs
+            )
+        }
+    }
+
+    fun recordParseOutcome(surface: String, mode: ParserMode, detail: String) {
+        val cfg = _parserConfig.value
+        updateParserHealth {
+            it.copy(
+                mode = mode,
+                lastSurface = surface,
+                detail = detail,
+                updatedAtMs = System.currentTimeMillis(),
+                configVersion = cfg.schemaVersion,
+                configUpdatedAt = cfg.updatedAt
+            )
+        }
+    }
+
+    private fun updateParserHealth(transform: (ParserHealthSnapshot) -> ParserHealthSnapshot) {
+        val updated = transform(_parserHealth.value)
+        _parserHealth.value = updated
+        prefs.edit().putString(KEY_PARSER_HEALTH, json.encodeToString(updated)).apply()
+    }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
         val updated = transform(_settings.value)
@@ -129,6 +170,16 @@ class AppPreferences(context: Context) {
         return runCatching { json.decodeFromString<List<AlertHistoryItem>>(raw) }.getOrDefault(emptyList())
     }
 
+    private fun loadParserConfig(): ParserConfig {
+        val raw = prefs.getString(KEY_PARSER_CONFIG, null) ?: return ParserConfig()
+        return runCatching { json.decodeFromString<ParserConfig>(raw) }.getOrDefault(ParserConfig())
+    }
+
+    private fun loadParserHealth(): ParserHealthSnapshot {
+        val raw = prefs.getString(KEY_PARSER_HEALTH, null) ?: return ParserHealthSnapshot()
+        return runCatching { json.decodeFromString<ParserHealthSnapshot>(raw) }.getOrDefault(ParserHealthSnapshot())
+    }
+
     companion object {
         private const val PREFS_NAME = "costco_gold_alerts_prefs"
         private const val KEY_SETTINGS = "settings_json"
@@ -136,5 +187,7 @@ class AppPreferences(context: Context) {
         private const val KEY_WATCHED_PRODUCTS = "watched_products_json"
         private const val KEY_ALERT_HISTORY = "alert_history_json"
         private const val KEY_LOW_PREMIUM_NOTIFIED = "low_premium_notified_ids"
+        private const val KEY_PARSER_CONFIG = "parser_config_json"
+        private const val KEY_PARSER_HEALTH = "parser_health_json"
     }
 }

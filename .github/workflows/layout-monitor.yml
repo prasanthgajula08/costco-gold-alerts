@@ -1,0 +1,88 @@
+name: Monitor costcogoldinventory.com Layout Drift
+
+on:
+  schedule:
+    - cron: "0 */12 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  layout-canary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install BeautifulSoup4
+        run: pip install --quiet beautifulsoup4
+
+      - name: Run layout drift canary
+        id: canary
+        continue-on-error: true
+        run: python3 scripts/check_layout.py
+
+      - name: Open or update GitHub Issue on drift
+        if: steps.canary.outcome == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.existsSync('/tmp/layout-report.md')
+              ? fs.readFileSync('/tmp/layout-report.md', 'utf8')
+              : 'Layout drift detected. Check workflow logs for details.';
+
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'layout-drift'
+            });
+
+            if (issues.length > 0) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issues[0].number,
+                body: `Latest 12h check still detects drift:\n\n${body}`
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: '[Layout Drift] costcogoldinventory.com selectors need update',
+                body,
+                labels: ['layout-drift']
+              });
+            }
+
+      - name: Auto-close layout-drift issue when healthy again
+        if: steps.canary.outcome == 'success'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'layout-drift'
+            });
+            for (const issue of issues) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                body: 'All primary selectors in `config/parser-config.json` are passing again. Auto-closing.'
+              });
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                state: 'closed'
+              });
+            }

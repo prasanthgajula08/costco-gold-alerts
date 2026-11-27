@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-11-27T19:30:00Z",
+  "baseUrl": "https://costcogoldinventory.com",
+  "warehousesPath": "/warehouse-inventory",
+  "onlinePath": "/online-inventory",
+  "warehouseList": {
+    "storeCard": "a.seo-card.seo-store",
+    "sectionHeading": "section h2, .seo-section-head h2",
+    "eyebrow": "span.seo-eyebrow",
+    "storeName": "h3",
+    "statusText": "p.seo-store-status",
+    "paginationLink": "a[href*='page=']"
+  },
+  "warehouseDetail": {
+    "heroEyebrow": ".seo-hero .seo-eyebrow",
+    "identityContainer": ".seo-store-identity",
+    "photo": "img.seo-store-photo",
+    "nameHeading": ".seo-store-address h2",
+    "freshnessContainer": ".seo-store-freshness",
+    "metalSummaryCard": ".seo-metal-summary article.seo-card",
+    "metalLabel": ".seo-metal-label",
+    "sightingItem": "ul.seo-metal-sightings li",
+    "goldSection": "section#gold",
+    "silverSection": "section#silver",
+    "activityDay": ".seo-activity-strip > div[role=listitem]",
+    "restockItem": "ol.seo-restock-timeline li",
+    "allTimeRow": ".seo-product-roster table tbody tr",
+    "nearbyStoreCard": "section#nearby-warehouses a.seo-card.seo-store"
+  },
+  "onlineInventory": {
+    "spotContainer": ".catalog-spot",
+    "inStockSection": "section#in-stock",
+    "countBadge": ".catalog-count",
+    "inStockCard": "ul.catalog-shelf li a.catalog-card",
+    "outOfStockSection": "section#out-of-stock",
+    "outOfStockRow": "table tbody tr",
+    "soldProductLink": "a.sold-product"
+  },
+  "productDetail": {
+    "heroSection": "section.hero",
+    "materialBadge": ".material",
+    "portraitImage": ".product-portrait img",
+    "stockStatus": ".stock-status",
+    "checkedTime": "time.timestamp",
+    "productName": "h1#product-name",
+    "productMeta": ".product-meta",
+    "mainPrice": ".main-price",
+    "premium": ".premium",
+    "recordSection": "section#record",
+    "recordSummary": "p.record-summary",
+    "recordStat": ".record-stats > div",
+    "pureCard": "a.pure-market-card",
+    "pureBid": "#pure-bid dd",
+    "pureAsk": "#pure-ask dd",
+    "lowestPremiumRow": ".best-window-facts"
+  }
+}

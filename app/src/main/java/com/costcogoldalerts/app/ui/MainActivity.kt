@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
     private var productDetailError by mutableStateOf<String?>(null)
 
     private var isCheckingWatchlist by mutableStateOf(false)
+    private var isSyncingParserRules by mutableStateOf(false)
     private var hasNotificationPermission by mutableStateOf(true)
 
     private var updateStatus by mutableStateOf<UpdateStatus>(UpdateStatus.Idle)
@@ -85,14 +86,20 @@ class MainActivity : ComponentActivity() {
         hasNotificationPermission = AlertNotifier.hasNotificationPermission(this)
         handleDeepLinkIntent(intent)
 
+        val app = application as CostcoGoldApplication
+
+        // Silently sync OTA parser rules on launch so selector fixes roll out without APK updates
+        lifecycleScope.launch {
+            app.repository.syncRemoteParserConfig(app.preferences.settings.value.updateRepoSlug)
+        }
+
         // Kick off initial live loads in parallel
         loadWarehouses(page = 1, append = false)
         loadOnlineInventory(page = 1, append = false)
 
-        val app = application as CostcoGoldApplication
-
         setContent {
             val settings by app.preferences.settings.collectAsState()
+            val parserHealth by app.preferences.parserHealth.collectAsState()
             val watchedWarehouses by app.preferences.watchedWarehouses.collectAsState()
             val watchedProducts by app.preferences.watchedProducts.collectAsState()
             val alertHistory by app.preferences.alertHistory.collectAsState()
@@ -186,6 +193,8 @@ class MainActivity : ComponentActivity() {
                         watchedProducts = watchedProducts,
                         alertHistory = alertHistory,
                         settings = settings,
+                        parserHealth = parserHealth,
+                        isSyncingParserRules = isSyncingParserRules,
                         updateStatus = updateStatus,
                         isCheckingWatchlist = isCheckingWatchlist,
                         hasNotificationPermission = hasNotificationPermission,
@@ -249,6 +258,7 @@ class MainActivity : ComponentActivity() {
                                 intervalMinutes = updated.pollIntervalMinutes
                             )
                         },
+                        onSyncParserRules = { syncParserRulesManually() },
                         onRequestNotificationPermission = { requestNotifications() },
                         onSendTestNotification = { sendTestNotification() },
                         onCheckForUpdates = { checkForUpdates(manual = true) },
@@ -460,6 +470,31 @@ class MainActivity : ComponentActivity() {
             if (added) "Watching ${item.name}" else "Removed ${item.name}",
             Toast.LENGTH_SHORT
         ).show()
+    }
+
+    private fun syncParserRulesManually() {
+        val app = application as CostcoGoldApplication
+        val repo = app.preferences.settings.value.updateRepoSlug
+        isSyncingParserRules = true
+        lifecycleScope.launch {
+            val res = app.repository.syncRemoteParserConfig(repo)
+            isSyncingParserRules = false
+            res.onSuccess { cfg ->
+                Toast.makeText(
+                    this@MainActivity,
+                    "Synced parser rules (v${cfg.schemaVersion} · ${cfg.updatedAt})",
+                    Toast.LENGTH_SHORT
+                ).show()
+                loadWarehouses(page = 1, append = false)
+                loadOnlineInventory(page = 1, append = false)
+            }.onFailure { err ->
+                Toast.makeText(
+                    this@MainActivity,
+                    "Using built-in + semantic rules (${err.message})",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
     }
 
     private fun runManualWatchlistCheck() {

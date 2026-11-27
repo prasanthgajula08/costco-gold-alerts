@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -35,6 +37,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,17 +51,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.costcogoldalerts.app.BuildConfig
 import com.costcogoldalerts.app.model.AppSettings
+import com.costcogoldalerts.app.model.ParserHealthSnapshot
+import com.costcogoldalerts.app.model.ParserMode
 import com.costcogoldalerts.app.model.ThemeMode
 import com.costcogoldalerts.app.update.UpdateStatus
+import java.text.DateFormat
+import java.util.Date
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    parserHealth: ParserHealthSnapshot,
+    isSyncingParserRules: Boolean,
     updateStatus: UpdateStatus,
     hasNotificationPermission: Boolean,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onSyncParserRules: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onSendTestNotification: () -> Unit,
     onCheckForUpdates: () -> Unit,
@@ -67,6 +77,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     var repoText by remember(settings.updateRepoSlug) { mutableStateOf(settings.updateRepoSlug) }
+    val timeFormatter = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -359,7 +370,101 @@ fun SettingsScreen(
             }
         }
 
-        // 5. Data Source & Attribution
+        // 5. Parser Health & OTA Rules
+        item(key = "parser_health") {
+            SettingsSectionCard(title = "Layout Adaptation & OTA Rules") {
+                val (badgeLabel, badgeContainer, badgeContent) = when (parserHealth.mode) {
+                    ParserMode.PRIMARY_OK -> Triple(
+                        "Primary OK",
+                        MaterialTheme.colorScheme.tertiaryContainer,
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                    ParserMode.AUTO_ADAPTED -> Triple(
+                        "Auto-Adapted (Heuristic)",
+                        MaterialTheme.colorScheme.secondaryContainer,
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    ParserMode.DEGRADED -> Triple(
+                        "Layout Changed",
+                        MaterialTheme.colorScheme.errorContainer,
+                        MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Parser status",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Schema v${parserHealth.configVersion} · ${parserHealth.configUpdatedAt}",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    }
+                    Surface(
+                        color = badgeContainer,
+                        shape = CircleShape
+                    ) {
+                        Text(
+                            text = badgeLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = badgeContent,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Text(
+                    text = buildString {
+                        if (parserHealth.lastSurface.isNotBlank()) append("${parserHealth.lastSurface}: ")
+                        append(parserHealth.detail)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (parserHealth.lastOtaSyncMs > 0L) {
+                    Text(
+                        text = "Last OTA selector sync: ${timeFormatter.format(Date(parserHealth.lastOtaSyncMs))}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Text(
+                    text = "If costcogoldinventory.com changes CSS classes, the app automatically switches to semantic URL/content parsing and pulls updated selector rules from GitHub without needing a new APK.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                FilledTonalButton(
+                    onClick = onSyncParserRules,
+                    enabled = !isSyncingParserRules,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (isSyncingParserRules) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(
+                            Icons.Outlined.Sync,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (isSyncingParserRules) "Syncing rules..." else "Sync OTA Parser Rules")
+                }
+            }
+        }
+
+        // 6. Data Source & Attribution
         item(key = "about") {
             SettingsSectionCard(title = "Data Source & Methodology") {
                 Text(

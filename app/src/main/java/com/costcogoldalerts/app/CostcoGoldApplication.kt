@@ -20,7 +20,7 @@ class CostcoGoldApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         preferences = AppPreferences(this)
-        repository = CostcoGoldRepository()
+        repository = CostcoGoldRepository(preferences)
         appUpdater = GitHubAppUpdater()
 
         AlertNotifier.ensureChannel(this)

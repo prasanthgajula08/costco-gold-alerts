@@ -1,6 +1,7 @@
 package com.costcogoldalerts.app
 
 import com.costcogoldalerts.app.data.CostcoGoldParser
+import com.costcogoldalerts.app.model.ParserMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -227,5 +228,55 @@ class CostcoGoldParserTest {
         assertNotNull(detail.marketplaceQuote)
         assertEquals(3667.65, detail.marketplaceQuote?.highestBidValue ?: 0.0, 0.01)
         assertEquals(3679.70, detail.marketplaceQuote?.lowestAskValue ?: 0.0, 0.01)
+    }
+
+    @Test
+    fun semanticAutoAdaptation_recoversWhenAllCssClassesAreRenamed() {
+        // Completely redesigned HTML with zero original .seo-* or .catalog-* classes
+        val redesignedWarehousesHtml = """
+            <div class="new-grid-v2">
+              <a class="totally-new-tile" href="/warehouse-inventory/1806-meridian-id">
+                <div>MERIDIAN, ID · #1806</div>
+                <h4>S Meridian</h4>
+                <span>3 gold items recorded in stock</span>
+                <time datetime="2026-11-27T19:00:00Z">Nov 27, 2026 · 12:00 PM</time>
+              </a>
+            </div>
+        """.trimIndent()
+
+        val whOutcome = CostcoGoldParser.parseWarehouseListWithHealth(redesignedWarehousesHtml)
+        assertEquals(ParserMode.AUTO_ADAPTED, whOutcome.mode)
+        assertEquals(1, whOutcome.data.warehouses.size)
+        assertEquals("1806-meridian-id", whOutcome.data.warehouses[0].slug)
+        assertEquals("S Meridian", whOutcome.data.warehouses[0].name)
+        assertEquals(3, whOutcome.data.warehouses[0].goldCount)
+
+        val redesignedOnlineHtml = """
+            <div class="header-v2">Live Gold Spot price: $3,655.40</div>
+            <div class="cards-v2">
+              <a class="item-v2" href="/online-inventory/1943308">
+                <strong>1 oz PAMP Lady Fortuna</strong>
+                <small>1 oz · Item 1943308</small>
+                <span>$3,749.99</span>
+                <span>+2.6% over spot</span>
+              </a>
+            </div>
+            <table><tbody>
+              <tr>
+                <td><a href="/online-inventory/1943085"><strong>1 oz Rand Refinery</strong></a></td>
+                <td>$3,709.99</td>
+                <td>+2.7%</td>
+                <td><time>4h ago</time></td>
+              </tr>
+            </tbody></table>
+        """.trimIndent()
+
+        val onlineOutcome = CostcoGoldParser.parseOnlineInventoryWithHealth(redesignedOnlineHtml)
+        assertEquals(ParserMode.AUTO_ADAPTED, onlineOutcome.mode)
+        assertEquals("$3,655.40", onlineOutcome.data.goldSpotDisplay)
+        assertEquals(1, onlineOutcome.data.inStockItems.size)
+        assertEquals("1943308", onlineOutcome.data.inStockItems[0].itemId)
+        assertEquals(1, onlineOutcome.data.outOfStockItems.size)
+        assertEquals("1943085", onlineOutcome.data.outOfStockItems[0].itemId)
     }
 }
